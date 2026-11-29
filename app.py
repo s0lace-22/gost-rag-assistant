@@ -1,15 +1,42 @@
+import os
 from pathlib import Path
+from dotenv import load_dotenv
 import streamlit as st
 from src.parser import parse_directory, parse_pdf
 from src.chunker import split_pages_into_chunks
 from src.vectorstore import VectorStore
 from src.rag_engine import RAGEngine
 
+load_dotenv()
+
 PROJECT_ROOT = Path(__file__).resolve().parent
 DATA_DIR = PROJECT_ROOT / "data"
 CHROMA_DIR = PROJECT_ROOT / "chroma_db"
 
 st.set_page_config(page_title="RAG-ассистент по ГОСТ и СП", layout="wide")
+
+
+def check_password() -> bool:
+    expected = os.getenv("APP_PASSWORD")
+    if not expected:
+        return True
+
+    if st.session_state.get("authenticated"):
+        return True
+
+    st.title("Вход в систему")
+    pwd = st.text_input("Введите пароль для доступа:", type="password")
+    if st.button("Войти"):
+        if pwd == expected:
+            st.session_state["authenticated"] = True
+            st.rerun()
+        else:
+            st.error("Неверный пароль")
+    return False
+
+
+if not check_password():
+    st.stop()
 
 
 @st.cache_resource
