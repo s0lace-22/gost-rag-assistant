@@ -124,7 +124,7 @@ if __name__ == "__main__":
 
     if store.count() == 0:
         pages = parse_directory(project_root / "data")
-        chunks = split_pages_into_chunks(pages, chunk_size=1000, chunk_overlap=200)
+        chunks = split_pages_into_chunks(pages, chunk_size=1000, chunk_overlap=0)
         store.add_chunks(chunks)
     else:
         print(f"В базе уже есть чанков: {store.count()}")

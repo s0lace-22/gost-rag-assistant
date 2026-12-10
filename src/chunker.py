@@ -4,7 +4,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 # Поиск номеров пунктов в начале строки: 4.1, 5.3.3.14, А.2 и т.п.
 CLAUSE_RE = re.compile(
-    r"(?m)^((?:[А-ЯЁ]\.\d{1,2}(?:\.\d{1,2}){0,2})|(?:[1-9]\d?(?:\.\d{1,2}){1,3}))(?=\s+[А-ЯЁа-яё«\"(])"
+    r"(?m)^((?:[А-ЯЁ]\.\d{1,2}(?:\.\d{1,2}){0,2})|(?:[1-9]\d?(?:\.\d{1,2}){1,3}))\.?(?=\s+[А-ЯЁа-яё«\"(])"
 )
 
 
@@ -15,7 +15,7 @@ def extract_clauses(text: str) -> list[str]:
 def split_pages_into_chunks(
     pages: list[dict],
     chunk_size: int = 1000,
-    chunk_overlap: int = 200,
+    chunk_overlap: int = 0,
 ) -> list[dict]:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
@@ -65,7 +65,7 @@ if __name__ == "__main__":
 
     project_root = Path(__file__).resolve().parent.parent
     pages = parse_directory(project_root / "data")
-    chunks = split_pages_into_chunks(pages, chunk_size=1000, chunk_overlap=200)
+    chunks = split_pages_into_chunks(pages, chunk_size=1000, chunk_overlap=0)
     print(f"Всего чанков: {len(chunks)}")
 
     # Вывод метаданных пары чанков для проверки распознавания пунктов

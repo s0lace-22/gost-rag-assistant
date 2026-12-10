@@ -306,7 +306,7 @@ def init_system() -> tuple[VectorStore, RAGEngine]:
     store = VectorStore(persist_dir=CHROMA_DIR)
     if store.count() == 0:
         pages = parse_directory(DATA_DIR)
-        chunks = split_pages_into_chunks(pages, chunk_size=1000, chunk_overlap=200)
+        chunks = split_pages_into_chunks(pages, chunk_size=1000, chunk_overlap=0)
         store.add_chunks(chunks)
     engine = RAGEngine(vectorstore=store)
     return store, engine
@@ -348,7 +348,7 @@ with st.sidebar:
         target_path.write_bytes(uploaded_file.getbuffer())
         with st.spinner("Обработка и индексация документа..."):
             pages = parse_pdf(target_path)
-            chunks = split_pages_into_chunks(pages, chunk_size=1000, chunk_overlap=200)
+            chunks = split_pages_into_chunks(pages, chunk_size=1000, chunk_overlap=0)
             added = store.add_chunks(chunks)
         show_notice(f"Документ добавлен ({added} фрагментов)", kind="success")
         st.rerun()
