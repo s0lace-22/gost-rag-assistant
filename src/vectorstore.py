@@ -8,11 +8,13 @@ from openai import OpenAI, RateLimitError
 load_dotenv()
 
 
-def resolve_persist_dir(persist_dir: str | Path) -> Path:
+def resolve_persist_dir(persist_dir: Path | str) -> Path:
+    """Перенаправляет хранилище в ASCII-путь на Windows, если путь содержит кириллицу."""
     path = Path(persist_dir).resolve()
-    if not str(path).isascii():
-        public_dir = Path(os.environ.get("PUBLIC", "C:/Users/Public"))
-        path = public_dir / "gost_rag_chroma_db"
+    if os.name == "nt" and not str(path).isascii():
+        fallback = Path("C:/Users/Public/gost_rag_chroma_db")
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -22,6 +24,7 @@ class VectorStore:
         self,
         persist_dir: str | Path = "chroma_db",
         collection_name: str = "gost_docs",
+        collection_metadata: dict | None = None,
     ):
         self.api_key = os.getenv("YANDEX_API_KEY")
         self.folder_id = os.getenv("YANDEX_FOLDER_ID")
@@ -32,15 +35,25 @@ class VectorStore:
             api_key=self.api_key,
             base_url="https://llm.api.cloud.yandex.net/v1",
             project=self.folder_id,
+            timeout=60.0,
+            max_retries=3,
         )
 
-        self.persist_dir = resolve_persist_dir(persist_dir)
-        self.db_client = chromadb.PersistentClient(path=str(self.persist_dir))
+        resolved_dir = resolve_persist_dir(persist_dir)
+        self.db_client = chromadb.PersistentClient(path=str(resolved_dir))
         self.collection_name = collection_name
+        self.collection_metadata = {"hnsw:space": "cosine"}
+        if collection_metadata:
+            self.collection_metadata.update(collection_metadata)
+
         self.collection = self.db_client.get_or_create_collection(
             name=collection_name,
-            metadata={"hnsw:space": "cosine"},
+            metadata=self.collection_metadata,
         )
+
+    def get_metadata(self) -> dict:
+        """Возвращает сохранённые метаданные коллекции (включая параметры чанкинга)."""
+        return dict(self.collection.metadata or {})
 
     def _get_embedding(self, text: str, is_query: bool = False) -> list[float]:
         model_type = "text-search-query" if is_query else "text-search-doc"
@@ -66,7 +79,7 @@ class VectorStore:
         self.db_client.delete_collection(name=self.collection_name)
         self.collection = self.db_client.get_or_create_collection(
             name=self.collection_name,
-            metadata={"hnsw:space": "cosine"},
+            metadata=self.collection_metadata,
         )
 
     def add_chunks(self, chunks: list[dict], batch_size: int = 50) -> int:
@@ -80,6 +93,7 @@ class VectorStore:
             metas.append(chunk["metadata"])
             embeddings.append(vector)
 
+            # Небольшая пауза, чтобы не упираться в лимит запросов API
             time.sleep(0.11)
 
             if len(ids) >= batch_size or idx == total:
@@ -120,7 +134,11 @@ if __name__ == "__main__":
     from src.chunker import split_pages_into_chunks
 
     project_root = Path(__file__).resolve().parent.parent
-    store = VectorStore(persist_dir=project_root / "chroma_db")
+    store = VectorStore(
+        persist_dir=project_root / "chroma_db",
+        collection_name="gost_docs",
+        collection_metadata={"role": "production", "chunk_size": 1000, "chunk_overlap": 0},
+    )
 
     if store.count() == 0:
         pages = parse_directory(project_root / "data")

@@ -303,7 +303,11 @@ if not check_password():
 
 @st.cache_resource
 def init_system() -> tuple[VectorStore, RAGEngine]:
-    store = VectorStore(persist_dir=CHROMA_DIR)
+    store = VectorStore(
+        persist_dir=CHROMA_DIR,
+        collection_name="gost_docs",
+        collection_metadata={"role": "production", "chunk_size": 1000, "chunk_overlap": 0},
+    )
     if store.count() == 0:
         pages = parse_directory(DATA_DIR)
         chunks = split_pages_into_chunks(pages, chunk_size=1000, chunk_overlap=0)
